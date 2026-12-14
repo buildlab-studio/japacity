@@ -254,9 +254,13 @@ Each has its own Worker, database, secrets and passkeys. Neither has a workers.d
 - Each deploy ends by checking that the root answers 200, `/api/health` answers ok, and the page's meta carries the commit deployed. It asks up to six times, five seconds apart (staging's through the Access service token), and fails when they never all hold.
 - A deploy by hand from a checkout, in the same order and with the same checks (`apps/server/README.md`), is the fallback.
 
-**What staging does differently.** Staging sets `NOINDEX` and `TICK_CRON`, which production never has.
+**The tick cron.** Each deployment sets `TICK_CRON`, its tick cron, and lists it as its first cron (clock:cron-stores-missing-ticks). The jobs that run on the five-minute cron run on that cron instead, and the daily jobs stay at 00:00 UTC.
 
-- `TICK_CRON` is the tick cron, every thirty minutes, so the database can sleep between runs (clock:cron-stores-missing-ticks). The jobs that run on the five-minute cron run on that cron instead, and the daily jobs stay at 00:00 UTC. Production's first cron is the five-minute one.
+- While no one plays, both tick on the hour, so each database sleeps between runs and stays within the database's free plan (decision 0041).
+- When play starts, production goes back to the five-minute cron, on the paid database plan; staging stays on the hour.
+
+**What staging does differently.** Staging sets `NOINDEX`, which production never has.
+
 - `NOINDEX` keeps staging out of search engines. There the Worker runs first for every path and serves the client's files itself through its `ASSETS` binding; every reply carries `X-Robots-Tag: noindex, nofollow, noarchive, nosnippet`; `/robots.txt` disallows every crawler from the whole site; and a page or a file never opens a database client.
 - Production lets the platform serve its files first and sends no such header.
 - Both send the same files, compressed by the edge.
@@ -478,7 +482,7 @@ The snapshot, the build and the deploy run only after the migration succeeded. O
 | Limit periods allowed | 10 s or 60 s | Cloudflare's rate-limit binding | |
 | Money report runs | daily at 00:00 UTC | working value | `wrangler.jsonc` `triggers.crons` |
 | Where the fetch handler runs | near `aws:eu-west-2` (London) | Neon's region (server:worker-placed-near-database) | `wrangler.jsonc` `placement.region`, both environments |
-| Staging's tick cron | every 30 minutes | working value; lets the staging database sleep between runs (server:production-and-staging) | `wrangler.jsonc` `env.staging.vars.TICK_CRON` |
+| Tick cron, both deployments | on the hour | working value while no one plays; lets each database sleep between runs (server:production-and-staging) | `wrangler.jsonc` `vars.TICK_CRON`, `env.staging.vars.TICK_CRON` |
 | Character seed | 128 bits | working value; the engine hashes it to 32-bit bases | `server.seedBits` |
 | Spending alerts | $50 and $200 a month | working value | the Cloudflare account |
 | Switch row cache | 30 seconds | working value | `switches.cacheMs` |

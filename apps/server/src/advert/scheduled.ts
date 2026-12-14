@@ -11,7 +11,7 @@ import { pullCampaign } from "./review";
 /**
  * advert:reported-advert-pulled-at-once: the window a run rechecks, from the firing it stands for up to the next one. The cron
  * fires on the multiples of `periodMs` from 00:00 UTC; a run is late or early by a minute at most (Cloudflare's
- * stated accuracy), under half of any tick period over two minutes (every deployment's is five or thirty), so
+ * stated accuracy), under half of any tick period over two minutes (a deployment's is five, thirty or sixty), so
  * rounding its clock to the nearest multiple gives the firing it stands for. The windows of
  * successive firings meet end to start, so each start falls in exactly one: no campaign is rechecked by two runs and
  * none falls between them, whatever the drift. A campaign that started since the firing, before the late run

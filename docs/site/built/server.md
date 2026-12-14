@@ -182,7 +182,7 @@ The Worker has two crons in production: every five minutes and daily at 00:00 UT
 | Daily, 00:00 UTC | Money report | The day's money made and destroyed by reason, and the alarm on suspect accounts (server:daily-money-report, server:ledger-alarm-lists-suspects) |
 | Daily, 00:00 UTC | Feedback, stand-in | Drops old feedback; turns on the stand-in for a pair's absent player ([people](../../rules/person.md)) |
 
-Staging runs the five-minute jobs on its slower `TICK_CRON` instead (server:production-and-staging): `jobCron` in `apps/server/src/scheduled/ticks.ts` passes each of them the five-minute cron when the deployment's own tick cron fires, so the jobs run unchanged, only less often.
+Each deployment runs the five-minute jobs on its slower `TICK_CRON` instead, on the hour for now (server:production-and-staging): `jobCron` in `apps/server/src/scheduled/ticks.ts` passes each of them the five-minute cron when the deployment's own tick cron fires, so the jobs run unchanged, only less often.
 
 ## The database
 

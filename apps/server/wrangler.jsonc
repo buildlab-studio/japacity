@@ -46,12 +46,14 @@
   "vars": {
     // The game's address, the one it is served from. The auth library, the passkeys' relying
     // party (its host, account:passkey-needs-signed-in-session), the bot check's host and the origin check on writes trust only this.
-    "SITE_URL": "https://japacity.app"
-    // Production's database is on a paid plan that need not sleep, so production sets no TICK_CRON and ticks
-    // every five minutes.
+    "SITE_URL": "https://japacity.app",
+    // clock:cron-stores-missing-ticks, server:production-and-staging: production ticks on the hour while no one plays, so its
+    // database sleeps between runs on the database's free plan; every five-minute job runs on this cron instead. Equal to the
+    // first cron below. When play starts, both go back to "*/5 * * * *" (docs/site/built/infrastructure.md, "Tick pace and the database plan").
+    "TICK_CRON": "0 * * * *"
   },
-  // clock:cron-stores-missing-ticks: the world's ticks every five minutes. server:daily-money-report: the money report at 00:00 UTC.
-  "triggers": { "crons": ["*/5 * * * *", "0 0 * * *"] },
+  // clock:cron-stores-missing-ticks: the world's ticks on the hour. server:daily-money-report: the money report at 00:00 UTC.
+  "triggers": { "crons": ["0 * * * *", "0 0 * * *"] },
   // server:per-account-rate-limits, server:anonymous-limit-by-address and server:noisy-socket-closed: the limits, counted per location (server:limits-are-approximate). Periods are 10 or 60 seconds.
   "ratelimits": [
     { "name": "COMMANDS_10S", "namespace_id": "2001", "simple": { "limit": 10, "period": 10 } },
@@ -109,12 +111,12 @@
       },
       "vars": {
         "SITE_URL": "https://staging.japacity.app",
-        // clock:cron-stores-missing-ticks, server:production-and-staging: staging ticks every thirty minutes so its database can sleep
+        // clock:cron-stores-missing-ticks, server:production-and-staging: staging ticks on the hour so its database can sleep
         // between runs; every five-minute job runs on this cron instead. Equal to the first cron below.
-        "TICK_CRON": "*/30 * * * *",
+        "TICK_CRON": "0 * * * *",
         "NOINDEX": "1"
       },
-      "triggers": { "crons": ["*/30 * * * *", "0 0 * * *"] },
+      "triggers": { "crons": ["0 * * * *", "0 0 * * *"] },
       // Namespaces of their own: two Workers on one id would share one count.
       "ratelimits": [
         { "name": "COMMANDS_10S", "namespace_id": "3001", "simple": { "limit": 10, "period": 10 } },

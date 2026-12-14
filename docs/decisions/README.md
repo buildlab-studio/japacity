@@ -68,6 +68,7 @@ An accepted record's decision is never edited. A record may have its wording, li
 | [0007](0007-mail-through-cloudflare-email-service.md) | Mail is sent through Cloudflare Email Service |
 | [0008](0008-the-prologues-preset-in-one-request.md) | The prologue's preset is played by the server in one request |
 | [0010](0010-the-first-download-has-a-budget.md) | What a first visit downloads has a budget |
+| [0041](0041-hourly-ticks-on-the-free-database-plan-until-play-starts.md) | Hourly ticks on the free database plan until play starts |
 
 ### The city's models
 

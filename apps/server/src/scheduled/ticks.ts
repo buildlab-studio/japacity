@@ -9,6 +9,9 @@ import { catchUp } from "../world/ticks";
 /** The cron of the world's ticks in `wrangler.jsonc`. */
 export const TICKS_CRON = "*/5 * * * *";
 
+/** server:production-and-staging: the on-the-hour cron, the slowest tick cron a deployment may set. */
+export const HOURLY_CRON = "0 * * * *";
+
 /**
  * clock:cron-stores-missing-ticks, server:production-and-staging: a deployment may tick on a slower cron (its
  * `TICK_CRON`). Every job keyed on the five-minute cron is handed that cron
@@ -21,10 +24,12 @@ export function jobCron(cron: string, tickCron: string = TICKS_CRON): string {
 
 /**
  * advert:reported-advert-pulled-at-once: the period of a deployment's tick cron in milliseconds, a whole number of minutes.
- * Only the form every tick cron takes is read: every N minutes, N dividing an hour ("*" "/N" then four "*"), so the
- * runs fall on the multiples of the period counted from 00:00 UTC; any other form is refused rather than guessed.
+ * Only the forms a tick cron takes are read: every N minutes, N dividing an hour ("*" "/N" then four "*"), or on the
+ * hour ("0" then four "*"), so the runs fall on the multiples of the period counted from 00:00 UTC; any other form is
+ * refused rather than guessed.
  */
 export function tickPeriodMs(tickCron: string): number {
+  if (tickCron === HOURLY_CRON) return time.HOUR_MS;
   const every = /^\*\/([1-9][0-9]?) \* \* \* \*$/.exec(tickCron)?.[1];
   const minutes = every === undefined ? 0 : Number(every);
   if (minutes === 0 || 60 % minutes !== 0) throw new Error(`The tick cron must run every N minutes, N dividing an hour: ${tickCron}`);

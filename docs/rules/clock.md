@@ -40,11 +40,10 @@ A grant can be refused `clock-went-back` when a command stamped on a later tick 
 
 **clock:tick-row-is-pure-step** A tick row is made by `stepWorld(previousBook, worldSeed, content, calendar)`, a pure function of the row before, the world seed, the content and the tick's calendar facts (clock:december-by-lagos-time). Tick 0 is made from the world seed alone, the way the stand-in world makes it (director:world-stepped-from-seed).
 
-**clock:cron-stores-missing-ticks** A scheduled trigger runs every 5 minutes. It stores every tick from the last stored one up to the current tick, in order, one transaction each, so it catches up after any missed run.
+**clock:cron-stores-missing-ticks** A scheduled trigger runs every 5 minutes, or on the deployment's slower tick cron. It stores every tick from the last stored one up to the current tick, in order, one transaction each, so it catches up after any missed run.
 
-- A deployment may set `TICK_CRON` to a slower cron. Every job on the five-minute cron then runs on that one instead (server:production-and-staging).
-- Staging runs every thirty minutes so its database can sleep between runs; its world moves at that pace.
-- Production ticks every five minutes and sets no `TICK_CRON`.
+- A deployment may set `TICK_CRON` to that slower cron: every N minutes with N dividing an hour, or on the hour. Every job on the five-minute cron then runs on that one instead (server:production-and-staging).
+- Both deployments now set it to on the hour, so their databases sleep between runs; the world's ticks are still stored one by one, an hour's worth at each run.
 
 **clock:request-fills-missing-ticks** If a request finds its current tick not yet stored, the server makes the missing rows itself before stepping the command. Because a row is a pure function of the one before, two writers make the same row; the insert keeps the first and ignores the second.
 
