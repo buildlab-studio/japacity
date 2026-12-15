@@ -66,6 +66,25 @@ flowchart LR
 
 The schema reaches a branch through the migrations in `packages/db/migrations/` (`packages/db/README.md`). They are applied with the branch's direct connection string for the migrator role, which owns the schema: in a deploy, from the GitHub environment's `DATABASE_URL_UNPOOLED` secret; on a machine, from a git-ignored local file. The string never enters the repository. When a deploy migrates, and why a migration may only add, is server:migration-before-deploy.
 
+## Tick pace and the database plan
+
+Neon suspends a database after 5 minutes without a query and bills only the time it is awake. Every run of the tick cron queries the database, so the cron's pace sets the bill (decision 0041).
+
+| | While no one plays (now) | Once play starts |
+|---|---|---|
+| Neon plan | Free: 100 CU-hours a month for the whole project, both branches together | Launch: paid by the CU-hour |
+| Production's tick cron | On the hour | Every five minutes |
+| Staging's tick cron | On the hour | On the hour |
+| Database awake | About 3 hours a day each, about 40 CU-hours a month in all | Production all day, about 190 CU-hours a month |
+
+On the Free plan, a project past its 100 CU-hours has its databases suspended until the month resets, and the game cannot reach them. Usage is on the Neon Console's Billing page.
+
+To switch when play starts, in this order:
+
+1. In the Neon Console, change the organization's plan to Launch (Billing, Change plan). Five-minute ticks on the Free plan would pass the 100 CU-hours within the month.
+2. In `apps/server/wrangler.jsonc`, set production's `TICK_CRON` and its first cron to `*/5 * * * *`, and update the test in `apps/server/src/wrangler.test.ts` and the lines in server:production-and-staging and clock:cron-stores-missing-ticks that say production ticks on the hour.
+3. Land the change and deploy production (server:production-and-staging).
+
 ## Production and staging
 
 Both deployments come from one `apps/server/wrangler.jsonc`: production at the top level, staging under `env.staging`, deployed with `--env staging`. An environment does not inherit vars, bindings or the route, so staging repeats each of its own. Staging sits behind Cloudflare Access. Why staging differs is server:production-and-staging.
@@ -77,7 +96,7 @@ Both deployments come from one `apps/server/wrangler.jsonc`: production at the t
 | Passkeys' relying party id | `japacity.app` | `staging.japacity.app` |
 | Turnstile host accepted | `japacity.app` | `staging.japacity.app` |
 | Google OAuth redirect address | `https://japacity.app/api/auth/callback/google` | `https://staging.japacity.app/api/auth/callback/google` |
-| Crons | `*/5 * * * *` and `0 0 * * *` | `*/30 * * * *` (its `TICK_CRON` var, standing in for the five-minute one, so its database can sleep) and `0 0 * * *` |
+| Crons | `0 * * * *` (its `TICK_CRON` var, standing in for the five-minute one, so its database can sleep) and `0 0 * * *` | The same |
 | Static files | Served by the platform before the Worker | Served by the Worker through its `ASSETS` binding, so every reply can be marked |
 | Search engines | No tag | `NOINDEX`: `X-Robots-Tag` on every reply and a `/robots.txt` that disallows all |
 | Rate-limit namespaces | Its own | Its own, so two Workers never share one count |

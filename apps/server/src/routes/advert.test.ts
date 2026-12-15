@@ -305,10 +305,11 @@ describe("the review", () => {
     expect((await deps.stores.adverts.campaign(later.campaign))?.status).toBe("approved");
   });
 
-  test("[advert:reported-advert-pulled-at-once] given the tick crons, when their periods are read, then five and thirty minutes come back and a cron of any other form is refused", () => {
+  test("[advert:reported-advert-pulled-at-once] given the tick crons, when their periods are read, then five, thirty and sixty minutes come back and a cron of any other form is refused", () => {
     expect(tickPeriodMs("*/5 * * * *")).toBe(5 * time.MINUTE_MS);
     expect(tickPeriodMs("*/30 * * * *")).toBe(30 * time.MINUTE_MS);
-    for (const cron of ["0 0 * * *", "*/7 * * * *", "*/0 * * * *", "*/90 * * * *", "*/5 * * * 1", "5 * * * *", ""]) expect(() => tickPeriodMs(cron)).toThrow("every N minutes");
+    expect(tickPeriodMs("0 * * * *")).toBe(60 * time.MINUTE_MS);
+    for (const cron of ["0 0 * * *", "*/7 * * * *", "*/0 * * * *", "*/90 * * * *", "*/5 * * * 1", "5 * * * *", "0 * * * 1", ""]) expect(() => tickPeriodMs(cron)).toThrow("every N minutes");
   });
 
   /** A fetcher counting the rechecks, whose links hold while `hold` says so and fail after. */

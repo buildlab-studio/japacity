@@ -7,7 +7,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, test } from "vitest";
 
 import { relyingPartyOf } from "./auth/auth";
-import { tickPeriodMs, TICKS_CRON } from "./scheduled/ticks";
+import { HOURLY_CRON, tickPeriodMs, TICKS_CRON } from "./scheduled/ticks";
 
 const PRODUCTION = "https://japacity.app";
 const STAGING = "https://staging.japacity.app";
@@ -68,17 +68,17 @@ describe("the game's address", () => {
     expect(staging?.preview_urls).toBe(false);
   });
 
-  test("[server:production-and-staging] [clock:cron-stores-missing-ticks] given both environments, when their crons are read, then production ticks every five minutes with no TICK_CRON, staging on its own TICK_CRON of thirty minutes, both with the daily cron", () => {
-    // Production's database is on a paid plan that need not sleep, so production sets no TICK_CRON and its first cron is TICKS_CRON.
-    expect(server.vars["TICK_CRON"]).toBeUndefined();
-    expect(server.triggers?.crons).toEqual([TICKS_CRON, "0 0 * * *"]);
-    expect(staging?.vars["TICK_CRON"]).toBe("*/30 * * * *");
+  test("[server:production-and-staging] [clock:cron-stores-missing-ticks] given both environments, when their crons are read, then each ticks on its own TICK_CRON, on the hour, with the daily cron", () => {
+    // While no one plays, both databases sleep between runs on the database's free plan; production goes back to TICKS_CRON when play starts.
+    expect(server.vars["TICK_CRON"]).toBe(HOURLY_CRON);
+    expect(server.triggers?.crons).toEqual([server.vars["TICK_CRON"] ?? TICKS_CRON, "0 0 * * *"]);
+    expect(staging?.vars["TICK_CRON"]).toBe(HOURLY_CRON);
     expect(staging?.triggers?.crons).toEqual([staging?.vars["TICK_CRON"] ?? TICKS_CRON, "0 0 * * *"]);
   });
 
-  test("[advert:reported-advert-pulled-at-once] given both environments' tick crons, when the advert recheck reads their period, then staging's gives thirty minutes and production's five-minute cron gives five", () => {
-    expect(tickPeriodMs(server.vars["TICK_CRON"] ?? TICKS_CRON)).toBe(5 * 60_000);
-    expect(tickPeriodMs(staging?.vars["TICK_CRON"] ?? TICKS_CRON)).toBe(30 * 60_000);
+  test("[advert:reported-advert-pulled-at-once] given both environments' tick crons, when the advert recheck reads their period, then each gives sixty minutes and the five-minute cron gives five", () => {
+    expect(tickPeriodMs(server.vars["TICK_CRON"] ?? TICKS_CRON)).toBe(60 * 60_000);
+    expect(tickPeriodMs(staging?.vars["TICK_CRON"] ?? TICKS_CRON)).toBe(60 * 60_000);
     expect(tickPeriodMs(TICKS_CRON)).toBe(5 * 60_000);
   });
 
