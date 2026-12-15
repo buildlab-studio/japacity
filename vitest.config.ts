@@ -140,6 +140,9 @@ export default defineConfig({
           environment: "node",
           include: ["apps/server/src/**/*.test.ts"],
           exclude: ["**/node_modules/**", workersTests],
+          // The tests on Postgres start a database and run whole commands through it; on a busy runner one takes past
+          // Vitest's five seconds without anything being wrong.
+          testTimeout: 30000,
         },
       },
       {

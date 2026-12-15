@@ -1,0 +1,32 @@
+name: audit
+
+# The known advisories against the production dependencies, each night and by hand: fails on a high or critical one; a
+# moderate one is read, not forced. It runs apart from the check, so an advisory published against a dependency no pull
+# request touched never turns a pull request red (decision 0042). A failure here is fixed by a pull request that updates
+# the package or overrides it in pnpm-workspace.yaml; Dependabot's security updates open one when they can. It reads the
+# lockfile only, with no install and no secret. Every action is pinned to a commit, with its version beside it.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+
+      - run: pnpm audit --prod --audit-level=high

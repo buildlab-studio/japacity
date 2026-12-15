@@ -1,0 +1,61 @@
+name: dependabot-fixup
+
+# Dependabot changes package.json and the lockfile only. Two files follow the dependencies and are written by a command:
+# the Worker's generated types (`pnpm types`, worker-configuration.d.ts, read by the check's types step) and the open
+# source notices (`pnpm notices`, NOTICES.md, read by the notices test). On a pull request Dependabot opens or updates,
+# this writes both again, commits them to the pull request's branch when they changed, and starts the check on that
+# commit by hand: a push made with the workflow's own token starts no workflow, so the check would not run on it
+# otherwise (decision 0042). It runs only for Dependabot's own pull requests on this repository. Every action is pinned
+# to a commit, with its version beside it.
+on:
+  pull_request:
+    branches: [main]
+
+concurrency:
+  group: dependabot-fixup-${{ github.head_ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  fixup:
+    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      # To push the regenerated files to the pull request's branch, and to start the check on them.
+      contents: write
+      actions: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.head_ref }}
+
+      # Reads the pnpm version from packageManager in package.json.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .node-version
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm types
+      - run: pnpm notices
+
+      - name: Commit the files that changed and run the check on them
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BRANCH: ${{ github.head_ref }}
+        run: |
+          git add apps/server/worker-configuration.d.ts NOTICES.md
+          if git diff --cached --quiet; then
+            echo "The generated files match the dependencies; nothing to commit."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Regenerate the Worker types and the notices"
+          git push origin "HEAD:$BRANCH"
+          gh workflow run check.yml --ref "$BRANCH"
