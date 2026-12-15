@@ -1,8 +1,8 @@
 name: check
 
 # Two tiers. On every push to a pull request, the quick tier: the Workers' generated types, typecheck, lint, the content
-# version, the size budget of a first visit, the audit of the production dependencies, the protected-tests check, the secret
-# scan, and the unit tests the change can reach (Vitest's --changed against the merge base, everything when the config, the
+# version, the size budget of a first visit, the review of the dependencies the pull request changes, the protected-tests
+# check, the secret scan, and the unit tests the change can reach (Vitest's --changed against the merge base, everything when the config, the
 # dependencies or the Node version change), split across three runners. In the merge queue, on every push to main and by hand,
 # the full tier: every unit test across the three runners, and simulated play (the play project in vitest.config.ts: whole
 # lives played month by month, most of the tests' time), one file to a runner. A pull request merges only through the queue,
@@ -56,8 +56,16 @@ jobs:
       # engine:first-download-has-budget: builds the client and holds each part of a first visit to tools/check/size-budget.json (a few seconds).
       - run: pnpm check:size
 
-      # The production dependencies' known advisories: fails on high or critical only; a moderate one is read, not forced.
-      - run: pnpm audit --prod --audit-level=high
+      # The dependencies a pull request adds or changes, in its lockfile and manifests: fails on a known high or critical
+      # advisory in one the game ships. An advisory in a dependency the pull request leaves alone is the nightly audit's
+      # (audit.yml), so a new advisory never turns an unrelated pull request red (decision 0042).
+      - name: Dependencies the pull request changes
+        if: github.event_name == 'pull_request'
+        uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
+        with:
+          fail-on-severity: high
+          fail-on-scopes: runtime
+          show-openssf-scorecard: false
 
       - name: Protected files
         if: github.event_name == 'pull_request'

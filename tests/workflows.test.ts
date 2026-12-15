@@ -23,9 +23,6 @@ const workflows = readdirSync(folder).filter((name) => name.endsWith(".yml"));
 const REPOSITORY = new URL(REPOSITORY_URL).pathname.slice(1);
 const GUARD = `github.repository == '${REPOSITORY}'`;
 
-/** The wrangler version apps/server/package.json names, its range mark taken off. */
-const SERVER_PACKAGE = readJson<{ devDependencies?: Record<string, string>; dependencies?: Record<string, string> }>(join(REPO_ROOT, "apps", "server", "package.json"));
-const WRANGLER_VERSION = (SERVER_PACKAGE.devDependencies?.["wrangler"] ?? SERVER_PACKAGE.dependencies?.["wrangler"] ?? "").replace(/^[\^~]/, "");
 
 /** The check workflow's name, which the staging deploy waits for. */
 const CHECK_NAME = /^name: (\S+)$/m.exec(read("check.yml"))?.[1];
@@ -67,7 +64,7 @@ function triggers(text: string): string {
 
 describe("the workflows", () => {
   test("given every workflow, when its actions are read, then each is pinned to a full commit with its version beside it", () => {
-    expect(workflows.sort()).toEqual(["browser.yml", "check.yml", "deploy-production.yml", "deploy-staging.yml"]);
+    expect(workflows.sort()).toEqual(["audit.yml", "browser.yml", "check.yml", "dependabot-fixup.yml", "deploy-production.yml", "deploy-staging.yml"]);
     for (const name of workflows) {
       const uses = read(name).split("\n").filter((line) => /^\s*(-\s+)?uses:/.test(line));
       expect(uses.length).toBeGreaterThan(0);
@@ -109,12 +106,12 @@ describe("the workflows", () => {
     expect(text).not.toMatch(/secrets\.ADMIN_ACCOUNTS/);
   });
 
-  test("given either deploy, when its wrangler step is read, then it runs the wrangler version apps/server/package.json pins, written out in full", () => {
-    expect(WRANGLER_VERSION).toMatch(/^\d+\.\d+\.\d+$/);
+  test("given either deploy, when its wrangler step is read, then it names no wrangler version of its own and runs in apps/server, so it runs the Wrangler the install put there, the lockfile's", () => {
     for (const name of ["deploy-staging.yml", "deploy-production.yml"]) {
       const text = read(name);
-      expect({ name, pins: [...text.matchAll(/^\s+wranglerVersion: "([^"]+)"$/gm)].map((match) => match[1]) }).toEqual({ name, pins: [WRANGLER_VERSION] });
+      expect({ name, pins: [...text.matchAll(/^\s+wranglerVersion:/gm)].length }).toEqual({ name, pins: 0 });
       expect({ name, uses: text.match(/uses: cloudflare\/wrangler-action@/g)?.length }).toEqual({ name, uses: 1 });
+      expect({ name, folder: /uses: cloudflare\/wrangler-action@[^\n]*\n\s+with:\n(\s+[\w-]+: .+\n)*?\s+workingDirectory: apps\/server\n/.test(text) }).toEqual({ name, folder: true });
     }
   });
 
@@ -288,7 +285,7 @@ describe("the workflows", () => {
   test("given the check workflow, when its triggers and the unit tests are read, then it runs in the merge queue too, and the unit tests run in three parts, on a pull request only those its change reaches, under one unit check", () => {
     const text = read("check.yml");
     expect(text).toMatch(/\non:\n {2}push:\n {4}branches: \[main\]\n {2}pull_request:\n {2}merge_group:\n {2}workflow_dispatch:\n/);
-    // The quick checks no longer run the unit tests themselves.
+    // The quick checks do not run the unit tests themselves.
     expect(text).not.toContain("      - run: pnpm test\n");
     expect(text).toContain("        part: [1, 2, 3]\n");
     expect(text).toContain('pnpm exec vitest run --changed "$(git merge-base "origin/${BASE}" HEAD)" --shard="${PART}/3" --passWithNoTests');
@@ -306,6 +303,33 @@ describe("the workflows", () => {
     expect(text).toContain('        run: pnpm test:play "$FILE"\n');
     expect(text).toMatch(/\n {2}play:\n {4}needs: \[play-files, play-run\]\n {4}if: always\(\) && github\.event_name != 'pull_request'\n/);
     expect(text).toContain('[ "$LISTED" = "success" ] && [ "$PLAYED" = "success" ]');
+  });
+
+  test("given the check workflow and the audit, when they are read, then a pull request fails only on a high advisory in a shipped dependency it changes, and the whole audit runs each night and by hand, apart from the check", () => {
+    const check = read("check.yml");
+    expect(check).not.toContain("pnpm audit");
+    expect(check).toMatch(/\n {6}- name: Dependencies the pull request changes\n {8}if: github\.event_name == 'pull_request'\n {8}uses: actions\/dependency-review-action@[0-9a-f]{40} # v\d+\.\d+\.\d+\n {8}with:\n {10}fail-on-severity: high\n {10}fail-on-scopes: runtime\n/);
+    const audit = read("audit.yml");
+    expect(triggers(audit)).toBe('  workflow_dispatch:\n  schedule:\n    - cron: "0 3 * * *"\n');
+    expect(audit).toContain("      - run: pnpm audit --prod --audit-level=high\n");
+    expect(audit).toMatch(/\npermissions:\n {2}contents: read\n/);
+    expect(audit).not.toContain("secrets.");
+  });
+
+  test("given the Dependabot fixup, when it is read, then it runs only on Dependabot's own pull requests here, writes the Worker types and the notices again, commits only those two files when they changed, and starts the check on that commit", () => {
+    const text = read("dependabot-fixup.yml");
+    expect(triggers(text)).toBe("  pull_request:\n    branches: [main]\n");
+    expect(text).toContain("    if: github.actor == 'dependabot[bot]' && github.event.pull_request.user.login == 'dependabot[bot]' && github.event.pull_request.head.repo.full_name == github.repository\n");
+    expect(text).toMatch(/\npermissions:\n {2}contents: read\n/);
+    expect(text).toContain("    permissions:\n      # To push the regenerated files to the pull request's branch, and to start the check on them.\n      contents: write\n      actions: write\n");
+    const steps = stepsOf(text);
+    const order = ["run: pnpm install --frozen-lockfile", "run: pnpm types", "run: pnpm notices", "name: Commit the files that changed and run the check on them"].map((start) => steps.findIndex((step) => step.startsWith(start)));
+    expect(order.every((at, index) => at >= 0 && (index === 0 || at > (order[index - 1] ?? -1)))).toBe(true);
+    const commit = named(steps, "Commit the files that changed and run the check on them");
+    expect(commit).toContain("git add apps/server/worker-configuration.d.ts NOTICES.md\n");
+    expect(commit).toContain("if git diff --cached --quiet; then");
+    expect(commit).toContain('gh workflow run check.yml --ref "$BRANCH"');
+    expect(text).not.toContain("secrets.");
   });
 
   test("given the test config, when its rerun triggers are read, then the dependencies, the workspace, the Node version, the TypeScript configs and the test config each run every test", () => {

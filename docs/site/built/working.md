@@ -203,8 +203,8 @@ The browser tests (`pnpm test:browser`), the screen catalog and `pnpm docs:build
 
 | Tier | When | Runs |
 |---|---|---|
-| Quick | Every push to a pull request | The Worker's generated types, typecheck, lint, the content version, the size budget, `pnpm audit --prod --audit-level=high`, `pnpm check:protected`, the gitleaks secret scan, and only the unit tests the change can reach (Vitest's `--changed` against the merge base, in three shards). Simulated play does not run |
-| Full | The merge queue, every push to `main`, and a manual run | The same steps except the protected-files check and the secret scan (pull requests only), every unit test in three shards, and simulated play, one file to a runner |
+| Quick | Every push to a pull request | The Worker's generated types, typecheck, lint, the content version, the size budget, GitHub's dependency review of the dependencies the pull request adds or changes (fails on a high or critical advisory in one the game ships), `pnpm check:protected`, the gitleaks secret scan, and only the unit tests the change can reach (Vitest's `--changed` against the merge base, in three shards). Simulated play does not run |
+| Full | The merge queue, every push to `main`, and a manual run | The same steps except the dependency review, the protected-files check and the secret scan (pull requests only), every unit test in three shards, and simulated play, one file to a runner |
 
 - The unit tests run in full when a changed file matches `forceRerunTriggers` in `vitest.config.ts`: a `package.json`, the test config, the lockfile, the workspace, the Node version or a TypeScript config.
 - `main` requires the checks `check`, `unit`, `play` and `secrets`. On a pull request `play` is skipped, which counts as passed.
@@ -214,6 +214,11 @@ The browser tests (`pnpm test:browser`), the screen catalog and `pnpm docs:build
 - To run simulated play on a pull request's branch before it is queued: `gh workflow run check --ref <branch>`.
 - CI does not run `check:rules`, `check:assets` or `check:scrub`. `pnpm check` runs them locally, with everything else, before every push.
 - The check runs with no secrets, on `pull_request`, so a fork's code never meets the repository's secrets.
+
+Two more workflows keep a pull request red only for what it changes (decision 0042):
+
+- **`audit.yml`**, each night and by hand, runs `pnpm audit --prod --audit-level=high` on `main`'s lockfile. A new advisory fails it there, not on the pull requests open at the time. The fix is a pull request that updates the package or overrides it in `pnpm-workspace.yaml`; Dependabot's security updates open one when they can.
+- **`dependabot-fixup.yml`**, on Dependabot's own pull requests, writes the two files that follow the dependencies again (`pnpm types` for `apps/server/worker-configuration.d.ts`, `pnpm notices` for `NOTICES.md`), commits them to the branch when they changed, and starts the check on that commit by hand.
 
 ## The hooks
 
