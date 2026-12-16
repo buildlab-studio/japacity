@@ -76,14 +76,16 @@ Neon suspends a database after 5 minutes without a query and bills only the time
 | Production's tick cron | On the hour | Every five minutes |
 | Staging's tick cron | On the hour | On the hour |
 | Database awake | About 3 hours a day each, about 40 CU-hours a month in all | Production all day, about 190 CU-hours a month |
+| Production branch protected | No: the Free plan has no protected branches | Yes |
 
 On the Free plan, a project past its 100 CU-hours has its databases suspended until the month resets, and the game cannot reach them. Usage is on the Neon Console's Billing page.
 
 To switch when play starts, in this order:
 
 1. In the Neon Console, change the organization's plan to Launch (Billing, Change plan). Five-minute ticks on the Free plan would pass the 100 CU-hours within the month.
-2. In `apps/server/wrangler.jsonc`, set production's `TICK_CRON` and its first cron to `*/5 * * * *`, and update the test in `apps/server/src/wrangler.test.ts` and the lines in server:production-and-staging and clock:cron-stores-missing-ticks that say production ticks on the hour.
-3. Land the change and deploy production (server:production-and-staging).
+2. Protect the production branch again (Branches, production, Protect), which guards it against deletion and reset.
+3. In `apps/server/wrangler.jsonc`, set production's `TICK_CRON` and its first cron to `*/5 * * * *`, and update the test in `apps/server/src/wrangler.test.ts` and the lines in server:production-and-staging and clock:cron-stores-missing-ticks that say production ticks on the hour.
+4. Land the change and deploy production (server:production-and-staging).
 
 ## Production and staging
 
