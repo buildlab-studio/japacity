@@ -15,18 +15,18 @@
   "dependencies": {
     "@fontsource/rubik": "5.3.1",
     "@japacity/brand": "workspace:*",
-    "@remotion/bundler": "4.0.549",
-    "@remotion/cli": "4.0.549",
-    "@remotion/renderer": "4.0.549",
-    "@remotion/transitions": "4.0.549",
+    "@remotion/bundler": "4.0.550",
+    "@remotion/cli": "4.0.550",
+    "@remotion/renderer": "4.0.550",
+    "@remotion/transitions": "4.0.550",
     "lucide-react": "^1.91.0",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "remotion": "4.0.549"
+    "remotion": "4.0.550"
   },
   "devDependencies": {
-    "@remotion/player": "4.0.549",
-    "@types/react": "19.3.3",
+    "@remotion/player": "4.0.550",
+    "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0"
   }
 }
